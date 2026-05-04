@@ -1,0 +1,21 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ .Values.envoyProxy.name | default "pam-envoy-proxy" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pam-charts.labels" . | nindent 4 }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: {{ .Values.envoyProxy.replicas | default 1 }}
+        container:
+          resources:
+            requests:
+              cpu: {{ .Values.envoyProxy.resources.requests.cpu | default "100m" }}
+              memory: {{ .Values.envoyProxy.resources.requests.memory | default "128Mi" }}
+            limits:
+              cpu: {{ .Values.envoyProxy.resources.limits.cpu | default "500m" }}
+              memory: {{ .Values.envoyProxy.resources.limits.memory | default "512Mi" }}

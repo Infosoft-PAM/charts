@@ -7,10 +7,5 @@ appVersion: "1.0.0"
 
 dependencies:
   - name: core-chart
-    version: "0.1.0" 
-    repository: "oci://registry-1.docker.io/amitbbd"
-    alias: core-chart-alias
-  - name: gateway-chart
-    version: "0.1.0"
-    repository: "oci://registry-1.docker.io/amitbbd"
-    alias: gateway-chart-alias
+    version: 0.1.1
+    repository: oci://registry-1.docker.io/amitbbd

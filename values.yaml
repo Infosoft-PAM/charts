@@ -1,0 +1,42 @@
+global:
+  domain: "pam.local"
+  imageRegistry: "docker.io/amitbbd"
+  clusterIssuer: "ca-issuer"
+  namespace: pam
+  gatewayName: pam-gateway
+
+
+core-chart-alias:
+  enabled: true
+
+gatewayClassName: pam-gateway-class
+
+edgeProxy:
+  enabled: true
+
+gateway:
+  name: pam-gateway
+  http:
+    enabled: true
+    port: 80
+  https:
+    enabled: true
+    port: 443
+    tls:
+      secretName: envoy-certificate-tls
+      certManagerIssuer: ca-issuer
+
+envoyProxy:
+  name: pam-envoy-proxy
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+clientTrafficPolicy:
+  numTrustedHops: 1
+

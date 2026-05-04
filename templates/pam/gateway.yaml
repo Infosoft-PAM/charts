@@ -1,0 +1,29 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Values.gateway.name | default "pam-gateway" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pam-charts.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.gateway.https.tls.certManagerIssuer | default "ca-issuer" | quote }}
+spec:
+  gatewayClassName: {{ .Values.gatewayClassName | default "pam-gateway-class" }}
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: {{ .Values.gateway.https.tls.secretName | default "envoy-certificate-tls" }}

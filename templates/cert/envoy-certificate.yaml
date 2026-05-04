@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: envoy-certificate
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: envoy-certificate-tls
+  issuerRef:
+    name: ca-issuer
+    kind: Issuer
+    group: cert-manager.io
+  commonName: envoy-gateway
+  dnsNames:
+    - envoy-gateway
+    - envoy-gateway.{{ .Release.Namespace }}
+    - envoy-gateway.{{ .Release.Namespace }}.svc

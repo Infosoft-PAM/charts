@@ -1,0 +1,15 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: pam-client-traffic-policy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pam-charts.labels" . | nindent 4 }}
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ .Values.gateway.name | default "pam-gateway" }}
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: {{ .Values.clientTrafficPolicy.numTrustedHops | default 1 }}

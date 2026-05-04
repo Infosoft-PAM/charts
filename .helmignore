@@ -4,5 +4,4 @@
 Makefile
 LICENSE
 README.md
-*.tgz
 scripts/
