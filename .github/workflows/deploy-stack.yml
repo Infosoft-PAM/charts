@@ -1,0 +1,40 @@
+name: Deploy PAM Stack Umbrella Chart
+
+on:
+  push:
+    paths:
+      - 'Chart.yaml'
+    branches:
+      - main
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Build and Package Umbrella Chart
+        env:
+          DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
+        run: |
+          chmod +x deployments/pam-stack/scripts/setup.sh
+          deployments/pam-stack/scripts/setup.sh
+
+      - name: Push Chart to Docker Hub
+        env:
+          DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
+        run: |
+          # The packaged chart file name format is pam-stack-<version>.tgz
+          # We need to extract the version from Chart.yaml
+          CHART_VERSION=$(grep -E '^version:' deployments/pam-stack/Chart.yaml | awk '{print $2}')
+          PACKAGE_NAME="pam-stack-${CHART_VERSION}.tgz"
+          
+          echo "Pushing $PACKAGE_NAME to oci://registry-1.docker.io/amitbbd"
+          echo "${DOCKER_HUB_TOKEN}" | helm registry login registry-1.docker.io -u "${DOCKER_HUB_USERNAME}" --password-stdin
+          helm push deployments/pam-stack/$PACKAGE_NAME oci://registry-1.docker.io/amitbbd

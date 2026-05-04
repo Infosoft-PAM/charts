@@ -1,0 +1,51 @@
+
+╔══════════════════════════════════════════════════════════════╗
+║          Infosoft-PAM Gateway — Installation Notes          ║
+╚══════════════════════════════════════════════════════════════╝
+
+Release: {{ .Release.Name }}
+Chart:   {{ .Chart.Name }}-{{ .Chart.Version }}
+Gateway: {{ .Values.gateway.name }}
+Namespace: {{ include "pam-gateway.namespace" . }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — Get the Gateway's external IP / hostname:
+
+  kubectl get gateway {{ .Values.gateway.name }} \
+    -n {{ include "pam-gateway.namespace" . }} \
+    -o jsonpath='{.status.addresses[0].value}'
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — Verify routes are Accepted & Programmed:
+
+  kubectl get httproute -n {{ include "pam-gateway.namespace" . }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — Test endpoints (replace <GW_IP> with the address above):
+
+  # Gateway health check
+  curl http://<GW_IP>{{ .Values.healthCheck.path }}
+
+  # Core API
+  curl http://<GW_IP>/api/v1/
+
+  # API docs
+  curl http://<GW_IP>/docs
+
+  # UI (catch-all)
+  curl http://<GW_IP>/
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TLS — To enable HTTPS:
+
+  1. Create a TLS secret:
+     kubectl create secret tls {{ .Values.gateway.https.tls.secretName }} \
+       --cert=tls.crt --key=tls.key \
+       -n {{ include "pam-gateway.namespace" . }}
+
+  2. Upgrade the chart with TLS enabled:
+     helm upgrade {{ .Release.Name }} . \
+       --set gateway.https.tls.enabled=true
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Documentation: https://github.com/amitbbd/edge-proxy#readme

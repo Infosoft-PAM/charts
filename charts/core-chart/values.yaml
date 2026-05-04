@@ -1,0 +1,29 @@
+replicaCount: 1
+
+# Namespace for all PAM resources (NOT default — keeps things isolated)
+namespace: pam
+
+image:
+  repository: amitbbd/core
+  pullPolicy: Always
+  tag: "0.1.0"
+
+nameOverride: ""
+fullnameOverride: "core"
+
+service:
+  type: ClusterIP
+  port: 8001
+
+env:
+  database_host: "pam-db-postgresql"
+  database_name: "pam_db"
+  debug_mode: "true"
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi

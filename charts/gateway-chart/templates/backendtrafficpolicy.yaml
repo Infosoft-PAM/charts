@@ -1,0 +1,66 @@
+# ─── BackendTrafficPolicy — Core API ──────────────────────────────────────────
+# Applies rate limiting and timeout configuration to the core API route.
+# Envoy Gateway CRD: gateway.envoyproxy.io/v1alpha1
+{{- if .Values.rateLimit.enabled }}
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: pam-core-traffic-policy
+  namespace: {{ include "pam-gateway.namespace" . }}
+  labels:
+    {{- include "pam-gateway.labels" . | nindent 4 }}
+    app.kubernetes.io/component: traffic-policy-core
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: {{ .Values.routes.core.name }}
+
+  # ── Rate Limiting ────────────────────────────────────────────
+  # Global rate limiting applied to the entire core route.
+  # Uses a token-bucket algorithm internally.
+  rateLimit:
+    type: Global
+    global:
+      rules:
+        - limit:
+            requests: {{ .Values.rateLimit.requests }}
+            unit: {{ .Values.rateLimit.unit }}
+          # Apply the limit per client IP
+          clientSelectors:
+            - headers:
+                - name: x-forwarded-for
+                  type: Distinct
+
+  # ── Timeouts ────────────────────────────────────────────────
+  timeout:
+    http:
+      connectionIdleTimeout: {{ .Values.timeout.idle }}
+
+  # ── Circuit Breaker (passive health checking) ────────────────
+  # Automatically removes unhealthy backends from the pool
+  circuitBreaker:
+    maxConnections: 1024
+    maxPendingRequests: 1024
+    maxParallelRequests: 1024
+{{- end }}
+---
+# ─── BackendTrafficPolicy — UI ────────────────────────────────────────────────
+# Lighter policy for the UI route (no aggressive rate limiting)
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: pam-ui-traffic-policy
+  namespace: {{ include "pam-gateway.namespace" . }}
+  labels:
+    {{- include "pam-gateway.labels" . | nindent 4 }}
+    app.kubernetes.io/component: traffic-policy-ui
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: {{ .Values.routes.ui.name }}
+
+  timeout:
+    http:
+      connectionIdleTimeout: {{ .Values.timeout.idle }}

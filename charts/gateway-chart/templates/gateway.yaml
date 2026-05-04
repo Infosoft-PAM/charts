@@ -1,0 +1,73 @@
+# ─── GatewayClass ─────────────────────────────────────────────────────────────
+# Registers the Envoy Gateway controller as the class provider for this cluster.
+# The parametersRef wires in the EnvoyProxy CRD for pod-level customisation
+# (resource limits, replicas, telemetry) defined in envoyproxy.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .Values.gatewayClassName }}
+  labels:
+    {{- include "pam-gateway.labels" . | nindent 4 }}
+  annotations:
+    gateway.envoyproxy.io/description: "Envoy Gateway controller for Infosoft-PAM"
+spec:
+  # Must match the controllerName that Envoy Gateway is deployed with.
+  # Default value when installing via the official Envoy Gateway Helm chart.
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: {{ .Values.envoyProxy.name }}
+    namespace: {{ include "pam-gateway.namespace" . }}
+
+---
+# ─── Gateway ──────────────────────────────────────────────────────────────────
+# Declares two listeners:
+#   • HTTP  :80  — strictly used for HTTP→HTTPS redirect (see routes.yaml)
+#   • HTTPS :443 — TLS-terminated, references the pam-tls-cert secret
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Values.gateway.name }}
+  namespace: {{ include "pam-gateway.namespace" . }}
+  labels:
+    {{- include "pam-gateway.labels" . | nindent 4 }}
+  annotations:
+    meta.helm.sh/release-name: {{ .Release.Name }}
+    meta.helm.sh/release-namespace: {{ include "pam-gateway.namespace" . }}
+    {{- if .Values.gateway.https.tls.certManagerIssuer }}
+    # cert-manager will automatically provision and renew the TLS certificate
+    # when this annotation is present and a Certificate/Issuer is applied.
+    cert-manager.io/cluster-issuer: {{ .Values.gateway.https.tls.certManagerIssuer | quote }}
+    {{- end }}
+spec:
+  gatewayClassName: {{ .Values.gatewayClassName }}
+  listeners:
+    # ── HTTP listener (:80) ──────────────────────────────────────
+    # This listener's sole purpose is to receive plain HTTP traffic and
+    # redirect it to HTTPS. No application routes are attached here.
+    {{- if .Values.gateway.http.enabled }}
+    - name: http
+      protocol: HTTP
+      port: {{ .Values.gateway.http.port }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- end }}
+
+    # ── HTTPS listener (:443) ────────────────────────────────────
+    # TLS is terminated here by Envoy. Backends receive plain HTTP.
+    # The TLS secret must exist in the same namespace before applying.
+    {{- if .Values.gateway.https.enabled }}
+    - name: https
+      protocol: HTTPS
+      port: {{ .Values.gateway.https.port }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: {{ .Values.gateway.https.tls.secretName }}
+    {{- end }}
