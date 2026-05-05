@@ -9,3 +9,11 @@ dependencies:
   - name: core-chart
     version: 0.1.1
     repository: oci://registry-1.docker.io/amitbbd
+  - name: cert-manager
+    version: "v1.14.0"
+    repository: "oci://registry-1.docker.io/amitbbd"
+    condition: cert-manager.enabled
+  - name: gateway-helm
+    version: "v1.0.0"
+    repository: "oci://registry-1.docker.io/amitbbd"
+    condition: envoy.enabled

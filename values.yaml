@@ -36,6 +36,20 @@ envoyProxy:
     limits:
       cpu: 500m
       memory: 512Mi
+    
+cert-manager:
+  image:
+    repository: docker.io/amitbbd/cert-manager-controller
+  webhook:
+    image:
+      repository: docker.io/amitbbd/cert-manager-webhook
+  cainjector:
+    image:
+      repository: docker.io/amitbbd/cert-manager-cainjector
+
+envoy-gateway:
+  deployment:
+    image: docker.io/amitbbd/envoy-gateway
 
 clientTrafficPolicy:
   numTrustedHops: 1
