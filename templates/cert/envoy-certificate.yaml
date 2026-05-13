@@ -6,11 +6,13 @@ metadata:
 spec:
   secretName: envoy-certificate-tls
   issuerRef:
-    name: ca-issuer
-    kind: Issuer
+    name: {{ .Values.global.clusterIssuer | default "ca-issuer" }}
+    kind: ClusterIssuer
     group: cert-manager.io
-  commonName: envoy-gateway
+  commonName: "*.{{ .Values.global.domain | default "example.com" }}"
   dnsNames:
+    - "*.{{ .Values.global.domain }}"
+    - "{{ .Values.global.domain }}"
     - envoy-gateway
     - envoy-gateway.{{ .Release.Namespace }}
     - envoy-gateway.{{ .Release.Namespace }}.svc

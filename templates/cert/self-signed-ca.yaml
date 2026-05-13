@@ -2,12 +2,12 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: selfsigned-ca
-  namespace: {{ .Release.Namespace }}
+  namespace: cert-manager
 spec:
   isCA: true
   commonName: selfsigned-ca
   secretName: selfsigned-ca-tls
   issuerRef:
     name: selfsigned-issuer
-    kind: Issuer
+    kind: ClusterIssuer
     group: cert-manager.io

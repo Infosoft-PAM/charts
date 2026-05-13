@@ -1,5 +1,5 @@
 global:
-  domain: "pam.local"
+  domain: "example.com"
   imageRegistry: "docker.io/amitbbd"
   clusterIssuer: "ca-issuer"
   namespace: pam
@@ -8,6 +8,9 @@ global:
 
 core-chart-alias:
   enabled: true
+  hostname: example.com
+  gatewayName: pam-gateway
+  gatewayNamespace: pam
 
 gatewayClassName: pam-gateway-class
 
@@ -29,6 +32,10 @@ gateway:
 envoyProxy:
   name: pam-envoy-proxy
   replicas: 1
+  service:
+    type: LoadBalancer
+    externalIPs: []
+    port: 443
   resources:
     requests:
       cpu: 100m
@@ -36,16 +43,6 @@ envoyProxy:
     limits:
       cpu: 500m
       memory: 512Mi
-    
-cert-manager:
-  image:
-    repository: docker.io/amitbbd/cert-manager-controller
-  webhook:
-    image:
-      repository: docker.io/amitbbd/cert-manager-webhook
-  cainjector:
-    image:
-      repository: docker.io/amitbbd/cert-manager-cainjector
 
 envoy-gateway:
   deployment:

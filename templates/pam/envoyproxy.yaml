@@ -19,3 +19,11 @@ spec:
             limits:
               cpu: {{ .Values.envoyProxy.resources.limits.cpu | default "500m" }}
               memory: {{ .Values.envoyProxy.resources.limits.memory | default "512Mi" }}
+      envoyService:
+        type: {{ .Values.envoyProxy.service.type | default "LoadBalancer" }}
+        {{- if .Values.envoyProxy.service.externalIPs }}
+        externalIPs:
+          {{- range .Values.envoyProxy.service.externalIPs }}
+          - {{ . }}
+          {{- end }}
+        {{- end }}
