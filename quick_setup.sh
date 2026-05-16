@@ -1,152 +1,106 @@
 #!/bin/bash
 
 # ==============================================================================
-# quick_setup.sh - OCI-Native PAM Infrastructure Recovery Script
-# ==============================================================================
+ # quick_setup.sh - OCI-Native PAM Infrastructure Script (k3s)
+ # ==============================================================================
 
 # Exit immediately if a command exits with a non-zero status
-set -e
+ set -e
 
 # Logging helper with emojis
-log() {
-    echo -e "\n\033[1;34m$1\033[0m"
-}
+ log() {
+ echo -e "\n\033[1;34m$1\033[0m"
+ }
 
 log "🚀 Starting PAM Infrastructure..."
 
 # 1. Tooling Installation (Binaries only)
-log "🛠️ Checking for required tooling..."
+ log "🛠️ Checking for required tooling..."
 
-# Install kubectl if not present
-if ! command -v kubectl &> /dev/null; then
-    log "📥 Installing kubectl binary..."
-    K8S_VERSION=$(curl -L -s https://dl.k8s.io/release/stable.txt)
-    curl -LO "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/kubectl"
-    chmod +x kubectl
-    sudo mv kubectl /usr/local/bin/
-    log "✅ kubectl binary installed."
-else
-    log "✔ kubectl is already available."
-fi
+# Install k3s if not present (bundles kubectl)
+ if ! command -v k3s &> /dev/null; then
+ log "📥 Installing k3s..."
+ curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC='--disable traefik' sh -
+ log "✅ k3s installed."
+ else
+ log "✔️ k3s is already available."
+ fi
+
+# Configure kubeconfig for k3s
+ log "🔧 Configuring kubeconfig..."
+ mkdir -p ~/.kube
+ sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+ sudo chown "$(id -u):$(id -g)" ~/.kube/config
+ export KUBECONFIG=~/.kube/config
+
+# Wait for k3s cluster node to be ready
+ log "⏳ Waiting for k3s cluster to be ready..."
+ kubectl wait --for=condition=ready node --all --timeout=180s
+ log "✅ k3s cluster is ready."
 
 # Install Helm if not present
-if ! command -v helm &> /dev/null; then
-    log "📥 Installing Helm binary..."
-    # Fetch the latest Helm release tag
-    HELM_VERSION=$(curl -s https://api.github.com/repos/helm/helm/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-    curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz
-    sudo mv linux-amd64/helm /usr/local/bin/
-    rm -rf linux-amd64
-    log "✅ Helm binary installed."
-else
-    log "✔ Helm is already available."
-fi
+ if ! command -v helm &> /dev/null; then
+ log "📥 Installing Helm binary..."
+ # Fetch the latest Helm release tag
+ HELM_VERSION=$(curl -s https://api.github.com/repos/helm/helm/releases/latest | grep '"tag_name":' | sed -E 's/."([^"]+)"./\1/')
+ curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz
+ sudo mv linux-amd64/helm /usr/local/bin/
+ rm -rf linux-amd64
+ log "✅ Helm binary installed."
+ else
+ log "✔️ Helm is already available."
+ fi
 
-# Install kind if not present
-if ! command -v kind &> /dev/null; then
-    log "📥 Installing kind binary..."
-    KIND_VERSION=$(curl -s https://api.github.com/repos/kubernetes-sigs/kind/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-    curl -Lo ./kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
-    chmod +x ./kind
-    sudo mv ./kind /usr/local/bin/kind
-    log "✅ kind binary installed."
-else
-    log "✔ kind is already available."
-fi
-
-# 2. Cluster Creation
-log "🏗️ Checking Kubernetes cluster..."
-if ! kubectl cluster-info &> /dev/null; then
-    log "🚀 No active cluster found. Creating a Kind cluster with port mappings..."
-    if ! command -v docker &> /dev/null; then
-        echo "❌ Error: Docker is required to create a kind cluster. Please install Docker and try again."
-        exit 1
-    fi
-    # Delete any existing cluster with the same name (safe in a dev environment)
-    kind delete cluster --name pam-cluster &>/dev/null || true
-    kind create cluster --name pam-cluster --config $(pwd)/kind-config.yaml
-    log "✅ Kind cluster 'pam-cluster' created with host port mappings."
-else
-    log "✔ Using existing Kubernetes cluster."
-fi
-
-# 3. User Inputs
-log "⌨️ Please enter the configuration details:"
-read -p "👤 DOCKER_USERNAME: " DOCKER_USERNAME
-read -s -p "🔑 DOCKER_PASSWORD: " DOCKER_PASSWORD
-echo "" # For newline after hidden password input
-read -p "🌐 PAM_HOSTNAME: " PAM_HOSTNAME
+# 2. User Inputs
+ log "⌨️ Please enter the configuration details:"
+ read -p "👤 DOCKER_USERNAME: " DOCKER_USERNAME
+ read -s -p "🔑 DOCKER_PASSWORD: " DOCKER_PASSWORD
+ echo "" # For newline after hidden password input
+ read -p "🌐 Enter Hostname : " PAM_HOSTNAME
 
 # Define Repository Variable
-MY_REPO="docker.io/$DOCKER_USERNAME"
+ MY_REPO="docker.io/$DOCKER_USERNAME"
 
-# 4. Registry Login
-log "🔐 Authenticating with Docker Hub OCI Registry..."
-echo "$DOCKER_PASSWORD" | helm registry login registry-1.docker.io -u "$DOCKER_USERNAME" --password-stdin
+# 3. Registry Login
+ log "🔐 Authenticating with Docker Hub OCI Registry..."
+ echo "$DOCKER_PASSWORD" | helm registry login registry-1.docker.io -u "$DOCKER_USERNAME" --password-stdin
 
-# 5. Dependency Deployment
-log "📦 Installing MetalLB for Network Load Balancer..."
-kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.14.3/config/manifests/metallb-native.yaml
-log "⏳ Waiting for MetalLB to be ready..."
-sleep 10
-kubectl wait --namespace metallb-system --for=condition=ready pod --selector=component=controller --timeout=300s
+# 4. Deployment (OCI-Native)
 
-log "⚙️ Configuring MetalLB IPAddressPool..."
-KIND_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' pam-cluster-control-plane)
-PREFIX=$(echo $KIND_IP | cut -d. -f1,2)
-IP_RANGE="${PREFIX}.255.200-${PREFIX}.255.250"
+# Install cert-manager CRDs via kubectl — avoids Helm ownership conflicts on re-runs
+ log "📦 Applying cert-manager CRDs..."
+ kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.14.0/cert-manager.crds.yaml
+ log "✅ cert-manager CRDs applied."
 
-cat <<EOF | kubectl apply -f -
-apiVersion: metallb.io/v1beta1
-kind: IPAddressPool
-metadata:
-  name: kind-address-pool
-  namespace: metallb-system
-spec:
-  addresses:
-  - ${IP_RANGE}
----
-apiVersion: metallb.io/v1beta1
-kind: L2Advertisement
-metadata:
-  name: kind-l2-advertisement
-  namespace: metallb-system
-EOF
-log "✅ MetalLB configured with IP range ${IP_RANGE}."
+# Install cert-manager — skip CRDs since we applied them above
+ log "📦 Installing cert-manager..."
+ helm upgrade --install cert-manager oci://$MY_REPO/cert-manager \
+ --version v1.14.0 \
+ --set crds.enabled=true \
+ --set image.repository="$MY_REPO/cert-manager-controller" \
+ --set webhook.image.repository="$MY_REPO/cert-manager-webhook" \
+ --set cainjector.image.repository="$MY_REPO/cert-manager-cainjector" \
+ --namespace cert-manager --create-namespace
+ kubectl wait --timeout=5m -n cert-manager \
+ deployment/cert-manager --for=condition=Available
+ kubectl wait --timeout=5m -n cert-manager \
+ deployment/cert-manager-webhook --for=condition=Available
+ log "✅ cert-manager is ready."
 
-log "📦 Installing Cert-Manager..."
-helm upgrade --install cert-manager "oci://$MY_REPO/cert-manager" \
-    --version "v1.14.0" \
-    --namespace cert-manager --create-namespace \
-    --set installCRDs=true \
-    --set image.repository="$MY_REPO/cert-manager-controller" \
-    --set webhook.image.repository="$MY_REPO/cert-manager-webhook" \
-    --set cainjector.image.repository="$MY_REPO/cert-manager-cainjector"
+# Install Envoy Gateway controller — must be present before GatewayClass is created
+ log "📦 Installing Envoy Gateway controller..."
+ helm upgrade --install envoy-gateway oci://$MY_REPO/gateway-helm \
+ --version v1.0.0 \
+ --namespace envoy-gateway-system --create-namespace
 
-log "⏳ Waiting for Cert-Manager to be ready..."
-sleep 5
-kubectl wait --for=condition=available --timeout=300s deployment/cert-manager -n cert-manager
-kubectl wait --for=condition=available --timeout=300s deployment/cert-manager-webhook -n cert-manager
-kubectl wait --for=condition=available --timeout=300s deployment/cert-manager-cainjector -n cert-manager
+ kubectl wait --timeout=5m -n envoy-gateway-system \
+ deployment/envoy-gateway --for=condition=Available
+ log "✅ Envoy Gateway controller is ready."
 
-log "📦 Installing Envoy Gateway..."
-helm upgrade --install envoy-gateway "oci://$MY_REPO/gateway-helm" \
-    --version "v1.0.0" \
-    --namespace envoy-gateway-system --create-namespace \
-    --set deployment.image="$MY_REPO/envoy-gateway"
+log "📦 Installing PAM Infrastructure..."
+ helm upgrade --install pam-infra oci://$MY_REPO/pam-charts \
+ --set global.domain="$PAM_HOSTNAME" \
+ --set core-chart-alias.hostname="$PAM_HOSTNAME" \
+ --namespace pam --create-namespace
 
-log "⏳ Waiting for Envoy Gateway to be ready..."
-sleep 5
-kubectl wait --for=condition=available --timeout=300s deployment/envoy-gateway -n envoy-gateway-system
-
-# 6. Deployment (Local Chart)
-log "📦 Installing PAM Infrastructure from local charts..."
-helm dependency update ./chart
-helm upgrade --install pam-infra ./chart \
-    --set global.domain="$PAM_HOSTNAME" \
-    --set cert-manager.enabled=true \
-    --set envoy.enabled=true \
-    --set envoy-gateway.proxy.image="$MY_REPO/envoy-proxy" \
-    --namespace pam --create-namespace
-
-log "✨ Setup completed! Your PAM infrastructure is being recovered. 🎉"
+log "✨ Setup completed! Your PAM infrastructure is being deployed. 🎉"
