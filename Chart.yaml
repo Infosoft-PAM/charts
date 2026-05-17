@@ -9,3 +9,6 @@ dependencies:
   - name: core-chart
     version: 0.1.9
     repository: oci://registry-1.docker.io/amitbbd
+  - name: pam-webui
+    version: 0.1.1
+    repository: oci://registry-1.docker.io/amitbbd

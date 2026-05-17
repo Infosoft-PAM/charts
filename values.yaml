@@ -12,6 +12,9 @@ core-chart-alias:
   gatewayName: pam-gateway
   gatewayNamespace: pam
 
+pam-webui:
+  fullnameOverride: "pam-webui"
+
 gatewayClassName: pam-gateway-class
 
 edgeProxy:

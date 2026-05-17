@@ -90,7 +90,7 @@ log "🚀 Starting PAM Infrastructure..."
 # Install Envoy Gateway controller — must be present before GatewayClass is created
  log "📦 Installing Envoy Gateway controller..."
  helm upgrade --install envoy-gateway oci://$MY_REPO/gateway-helm \
- --version v1.0.0 \
+ --version v1.0.0 --skip-crds \
  --namespace envoy-gateway-system --create-namespace
 
  kubectl wait --timeout=5m -n envoy-gateway-system \
