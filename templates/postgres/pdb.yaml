@@ -1,0 +1,14 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pam-charts.postgres.name" . }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "pam-charts.postgres.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "pam-charts.postgres.labels" . | nindent 6 }}
+{{- end }}

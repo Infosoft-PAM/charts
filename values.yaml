@@ -54,3 +54,20 @@ envoy-gateway:
 clientTrafficPolicy:
   numTrustedHops: 1
 
+postgres:
+  enabled: true
+  name: "postgres"
+  image:
+    tag: "16.4"
+    pullPolicy: IfNotPresent
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  secrets:
+    autoGenerate: true    # true = Helm secret banayega (careful with upgrades)

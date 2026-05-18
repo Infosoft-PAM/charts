@@ -1,0 +1,29 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pam-charts.postgres.name" . }}-init
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "pam-charts.postgres.labels" . | nindent 4 }}
+data:
+  init-databases.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    
+    echo "[$(date +%Y-%m-%d_%H:%M:%S)] Initializing databases..."
+    
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "${POSTGRES_DB:-$POSTGRES_USER}" <<-EOSQL
+        CREATE DATABASE keycloak;
+        CREATE USER keycloak_user WITH PASSWORD '$KEYCLOAK_DB_PASSWORD';
+        GRANT ALL PRIVILEGES ON DATABASE keycloak TO keycloak_user;
+        ALTER DATABASE keycloak OWNER TO keycloak_user;
+    
+        CREATE DATABASE app_db;
+        CREATE USER app_user WITH PASSWORD '$APP_DB_PASSWORD';
+        GRANT ALL PRIVILEGES ON DATABASE app_db TO app_user;
+        ALTER DATABASE app_db OWNER TO app_user;
+    EOSQL
+    
+    echo "[$(date +%Y-%m-%d_%H:%M:%S)] Databases initialized successfully."
+{{- end }}

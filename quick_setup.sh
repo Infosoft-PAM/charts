@@ -101,6 +101,7 @@ log "📦 Installing PAM Infrastructure..."
  helm upgrade --install pam-infra oci://$MY_REPO/pam-charts \
  --set global.domain="$PAM_HOSTNAME" \
  --set core-chart-alias.hostname="$PAM_HOSTNAME" \
+ --set keycloak.enabled=true \
  --namespace pam --create-namespace
 
 log "✨ Setup completed! Your PAM infrastructure is being deployed. 🎉"
