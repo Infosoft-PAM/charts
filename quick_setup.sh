@@ -7,6 +7,34 @@
 # Exit immediately if a command exits with a non-zero status
  set -e
 
+# Parse arguments
+NON_INTERACTIVE=false
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -u|--username)
+      DOCKER_USERNAME="$2"
+      shift 2
+      ;;
+    -p|--password)
+      DOCKER_PASSWORD="$2"
+      shift 2
+      ;;
+    -h|--hostname)
+      PAM_HOSTNAME="$2"
+      shift 2
+      ;;
+    --non-interactive)
+      NON_INTERACTIVE=true
+      shift
+      ;;
+    *)
+      echo "Unknown option: $1"
+      echo "Usage: $0 [-u|--username USER] [-p|--password PASS] [-h|--hostname HOST] [--non-interactive]"
+      exit 1
+      ;;
+  esac
+done
+
 # Logging helper with emojis
  log() {
  echo -e "\n\033[1;34m$1\033[0m"
@@ -52,11 +80,29 @@ log "🚀 Starting PAM Infrastructure..."
  fi
 
 # 2. User Inputs
- log "⌨️ Please enter the configuration details:"
- read -p "👤 DOCKER_USERNAME: " DOCKER_USERNAME
- read -s -p "🔑 DOCKER_PASSWORD: " DOCKER_PASSWORD
- echo "" # For newline after hidden password input
- read -p "🌐 Enter Hostname : " PAM_HOSTNAME
+ DOCKER_USERNAME="${DOCKER_USERNAME:-}"
+ DOCKER_PASSWORD="${DOCKER_PASSWORD:-}"
+ PAM_HOSTNAME="${PAM_HOSTNAME:-}"
+
+ if [ -z "$DOCKER_USERNAME" ] || [ -z "$DOCKER_PASSWORD" ] || [ -z "$PAM_HOSTNAME" ]; then
+     if [ "$NON_INTERACTIVE" = true ]; then
+         echo -e "\n\033[1;31m❌ Error: Missing required configuration parameters for non-interactive mode.\033[0m" >&2
+         echo "Please provide --username, --password, and --hostname." >&2
+         exit 1
+     fi
+
+     log "⌨️ Please enter the configuration details:"
+     if [ -z "$DOCKER_USERNAME" ]; then
+         read -p "👤 DOCKER_USERNAME: " DOCKER_USERNAME
+     fi
+     if [ -z "$DOCKER_PASSWORD" ]; then
+         read -s -p "🔑 DOCKER_PASSWORD: " DOCKER_PASSWORD
+         echo "" # For newline after hidden password input
+     fi
+     if [ -z "$PAM_HOSTNAME" ]; then
+         read -p "🌐 Enter Hostname : " PAM_HOSTNAME
+     fi
+ fi
 
 # Define Repository Variable
  MY_REPO="docker.io/$DOCKER_USERNAME"

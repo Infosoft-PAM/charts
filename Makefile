@@ -54,3 +54,12 @@ clean:
 	rm -rf charts/
 	rm -f *.tgz
 	rm -f Chart.lock
+
+## clean-infra: Uninstall Helm charts, delete namespaces and cert-manager CRDs from Kubernetes cluster
+.PHONY: clean-infra
+clean-infra:
+	@bash ./clean_infra.sh
+
+## clean-all: Perform both workspace clean and Kubernetes infrastructure cleanup
+.PHONY: clean-all
+clean-all: clean clean-infra
