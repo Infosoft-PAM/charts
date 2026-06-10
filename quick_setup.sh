@@ -167,7 +167,7 @@ helm upgrade --install envoy-gateway oci://$MY_REPO/gateway-helm \
   --version v1.0.0 \
   --namespace envoy-gateway-system --create-namespace
 
-$KUBECTL_CMD wait --timeout=15m -n envoy-gateway-system \
+$KUBECTL_CMD wait --timeout=5m -n envoy-gateway-system \
   deployment/envoy-gateway --for=condition=Available
 log "✅ Envoy Gateway controller is ready."
 
