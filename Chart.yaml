@@ -10,9 +10,9 @@ dependencies:
     version: 0.1.26
     repository: oci://registry-1.docker.io/amitbbd
   - name: pam-webui
-    version: 0.1.6
+    version: 0.1.7
     repository: oci://registry-1.docker.io/amitbbd
   - name: keycloak
-    version: 0.1.12
+    version: 0.1.13
     repository: oci://registry-1.docker.io/amitbbd
     condition: keycloak.enabled
