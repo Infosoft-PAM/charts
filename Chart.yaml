@@ -7,7 +7,7 @@ appVersion: "1.0.0"
 
 dependencies:
   - name: core-chart
-    version: 0.1.26
+    version: 0.1.27
     repository: oci://registry-1.docker.io/amitbbd
   - name: pam-webui
     version: 0.1.7
