@@ -7,12 +7,12 @@ appVersion: "1.0.0"
 
 dependencies:
   - name: core-chart
-    version: 0.1.28
+    version: 0.1.29
     repository: oci://registry-1.docker.io/amitbbd
   - name: pam-webui
     version: 0.1.7
     repository: oci://registry-1.docker.io/amitbbd
   - name: keycloak
-    version: 0.1.13
+    version: 0.1.24
     repository: oci://registry-1.docker.io/amitbbd
     condition: keycloak.enabled
