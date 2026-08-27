@@ -44,6 +44,7 @@ if [ "$FORCE" = false ]; then
     echo "  - Namespace: 'envoy-gateway-system'"
     echo "  - Namespace: 'cert-manager'"
     echo "  - Cluster-wide cert-manager Custom Resource Definitions (CRDs)"
+    echo "  - Deleting postgres PVCs..."
     echo ""
     read -p "❓ Are you sure you want to proceed? [y/N]: " confirm
     if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
@@ -82,6 +83,11 @@ if helm status pam-infra -n pam &> /dev/null; then
 else
     log_warn "pam-infra Helm release not found. Skipping."
 fi
+
+log "🗑️ Deleting postgres PVCs..."
+kubectl delete pvc -n pam --all --ignore-not-found
+log_success "✅ Postgres PVCs deleted."
+
 
 log "🗑️ Deleting namespace 'pam'..."
 if kubectl get namespace pam &> /dev/null; then
