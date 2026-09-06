@@ -57,7 +57,6 @@ pipeline {
         stage('Compute Version') {
             steps {
                 script {
-                    // ── Read current umbrella version ──
                     def currentVersion = sh(
                         script: 'grep "^version:" Chart.yaml | awk \'{print $2}\'',
                         returnStdout: true
@@ -70,7 +69,6 @@ pipeline {
                     echo "📋 Current version: ${currentVersion}"
                     echo "📋 Base version (appVersion): ${baseVersion}"
 
-                    // ── Extract build counter ──
                     def counter = 0
                     def m = (currentVersion =~ /-h\.(\d+)\./)
                     if (m.find()) {
@@ -93,14 +91,13 @@ pipeline {
                 script {
                     echo '🔍 Resolving sub-chart versions...'
 
-                    // Read current versions from umbrella Chart.yaml
                     def currentCore = sh(script: 'grep -A1 "name: core-chart" Chart.yaml | grep "version:" | awk \'{print $2}\'', returnStdout: true).trim()
                     def currentWebui = sh(script: 'grep -A1 "name: pam-webui" Chart.yaml | grep "version:" | awk \'{print $2}\'', returnStdout: true).trim()
                     def currentKeycloak = sh(script: 'grep -A1 "name: keycloak" Chart.yaml | grep "version:" | awk \'{print $2}\'', returnStdout: true).trim()
 
                     echo "Current in Chart.yaml — Core: ${currentCore}, WebUI: ${currentWebui}, Keycloak: ${currentKeycloak}"
 
-                    // Each repo has its own default branch list and exact path inside the repo
+                    // NOTE: path is relative to repo root. The repo name is already in the URL.
                     def repos = [
                         [
                             key: 'CORE',
@@ -111,13 +108,13 @@ pipeline {
                         [
                             key: 'WEBUI',
                             repo: 'Infosoft-PAM/webui',
-                            path: 'webui/helm/pam-webui/Chart.yaml',
+                            path: 'helm/pam-webui/Chart.yaml',   // FIXED: removed extra 'webui/' prefix
                             branches: ['main', 'develop']
                         ],
                         [
                             key: 'KEYCLOAK',
                             repo: 'Infosoft-PAM/keycloak',
-                            path: 'keycloak/Chart.yaml',
+                            path: 'keycloak/Chart.yaml',         // If this 404s, change to 'Chart.yaml'
                             branches: ['main', 'develop']
                         ]
                     ]
@@ -133,7 +130,6 @@ pipeline {
                                 def rawUrl = "https://raw.githubusercontent.com/${r.repo}/${b}/${r.path}"
                                 def tmpFile = "/tmp/${r.key}_Chart.yaml"
 
-                                // returnStatus=true prevents the pipeline from aborting on curl 404/22
                                 def status = sh(
                                     script: 'curl -fsSL --max-time 10 -H "Authorization: token $GIT_TOKEN" "' + rawUrl + '" -o "' + tmpFile + '"',
                                     returnStatus: true
