@@ -108,13 +108,13 @@ pipeline {
                         [
                             key: 'WEBUI',
                             repo: 'Infosoft-PAM/webui',
-                            path: 'helm/pam-webui/Chart.yaml',   // FIXED: removed extra 'webui/' prefix
+                            path: 'helm/pam-webui/Chart.yaml',
                             branches: ['main', 'develop']
                         ],
                         [
                             key: 'KEYCLOAK',
                             repo: 'Infosoft-PAM/keycloak',
-                            path: 'keycloak/Chart.yaml',         // If this 404s, change to 'Chart.yaml'
+                            path: 'Chart.yaml',          // FIXED: was 'keycloak/Chart.yaml' — repo name is already in URL
                             branches: ['main', 'develop']
                         ]
                     ]
