@@ -2,7 +2,7 @@ apiVersion: v2
 name: pam-charts
 description: Umbrella chart for Infosoft-PAM
 type: application
-version: 1.0.0
+version: 1.0.0.1116627
 appVersion: "1.0.0"
 
 dependencies:
@@ -13,6 +13,6 @@ dependencies:
     version: 0.1.7
     repository: oci://registry-1.docker.io/amitbbd
   - name: keycloak
-    version: 0.1.27 
+    version: 0.1.27
     repository: oci://registry-1.docker.io/amitbbd
     condition: keycloak.enabled
