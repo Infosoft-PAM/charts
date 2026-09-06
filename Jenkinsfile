@@ -71,8 +71,6 @@ pipeline {
                     echo "📋 Base version (appVersion): ${baseVersion}"
 
                     // ── Extract build counter ──
-                    // currentVersion: "1.0.0-h.5.a1b2c3d" → counter=5
-                    //                "1.0.0-h.a1b2c3d"   → counter=0 (first build)
                     def counter = 0
                     def m = (currentVersion =~ /-h\.(\d+)\./)
                     if (m.find()) {
@@ -102,17 +100,28 @@ pipeline {
 
                     echo "Current in Chart.yaml — Core: ${currentCore}, WebUI: ${currentWebui}, Keycloak: ${currentKeycloak}"
 
-                    def branch = env.BRANCH_NAME ?: 'main'
-                    def fallbackBranches = [branch, 'main', 'develop'].unique()
-
-                    // FIX 1: Split org/repo from the file path to build the URL correctly
+                    // Each repo has its own default branch list and exact path inside the repo
                     def repos = [
-                        [key: 'CORE',     repo: 'Infosoft-PAM/core',     path: 'core_chart/Chart.yaml'],
-                        [key: 'WEBUI',    repo: 'Infosoft-PAM/webui',    path: 'helm/pam-webui/Chart.yaml'],
-                        [key: 'KEYCLOAK', repo: 'Infosoft-PAM/keycloak', path: 'Chart.yaml']
+                        [
+                            key: 'CORE',
+                            repo: 'Infosoft-PAM/core',
+                            path: 'core_chart/Chart.yaml',
+                            branches: ['develop', 'main']
+                        ],
+                        [
+                            key: 'WEBUI',
+                            repo: 'Infosoft-PAM/webui',
+                            path: 'webui/helm/pam-webui/Chart.yaml',
+                            branches: ['main', 'develop']
+                        ],
+                        [
+                            key: 'KEYCLOAK',
+                            repo: 'Infosoft-PAM/keycloak',
+                            path: 'keycloak/Chart.yaml',
+                            branches: ['main', 'develop']
+                        ]
                     ]
 
-                    // FIX 2: Wrap the fetch loop in withCredentials to use your GitHub PAT
                     withCredentials([usernamePassword(
                         credentialsId: 'Github-AMIT-PAT',
                         usernameVariable: 'GIT_USER',
@@ -120,25 +129,32 @@ pipeline {
                     )]) {
                         repos.each { r ->
                             def latest = ''
-                            for (b in fallbackBranches) {
-                                try {
-                                    // Properly format: raw.githubusercontent.com/<org>/<repo>/<branch>/<path>
-                                    def rawUrl = "https://raw.githubusercontent.com/${r.repo}/${b}/${r.path}"
+                            for (b in r.branches) {
+                                def rawUrl = "https://raw.githubusercontent.com/${r.repo}/${b}/${r.path}"
+                                def tmpFile = "/tmp/${r.key}_Chart.yaml"
 
-                                    // Add the Authorization header to curl for private repo access
+                                // returnStatus=true prevents sh from aborting on curl 404/22
+                                def status = sh(
+                                    script: "curl -fsSL --max-time 10 -H 'Authorization: token \\$GIT_TOKEN' ${rawUrl} -o ${tmpFile}",
+                                    returnStatus: true
+                                )
+
+                                if (status == 0) {
                                     latest = sh(
-                                        script: "curl -fsSL --max-time 10 -H 'Authorization: token ${GIT_TOKEN}' ${rawUrl} | grep '^version:' | awk '{print \$2}'",
+                                        script: "grep '^version:' ${tmpFile} | awk '{print \\$2}'",
                                         returnStdout: true
                                     ).trim()
-
                                     echo "📦 ${r.key} from ${b}: ${latest}"
                                     break
-                                } catch (Exception e) {
-                                    echo "⚠️ ${r.key} not found on ${b}, trying next..."
+                                } else {
+                                    echo "⚠️ ${r.key} not found on ${b} (curl exit ${status}), trying next..."
                                 }
                             }
+
+                            sh "rm -f /tmp/${r.key}_Chart.yaml || true"
+
                             if (!latest) {
-                                error "❌ Could not fetch ${r.key} version from any branch: ${fallbackBranches.join(', ')}"
+                                error "❌ Could not fetch ${r.key} version from any branch: ${r.branches.join(', ')}"
                             }
                             env."LATEST_${r.key}" = latest
                         }
@@ -193,13 +209,15 @@ pipeline {
                             ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null || true
                         '''
 
+                        def targetBranch = env.BRANCH_NAME ?: 'main'
+
                         sshagent(credentials: ['github-ssh-chart']) {
-                            sh '''
+                            sh """
                                 git remote set-url origin git@github.com:Infosoft-PAM/chart.git
                                 git add Chart.yaml
-                                git commit -m "Updated version to ''' + env.FULL_VERSION + ''' [Jenkins]"
-                                git push origin HEAD:''' + env.BRANCH_NAME + '''
-                            '''
+                                git commit -m "Updated version to ${env.FULL_VERSION} [Jenkins]"
+                                git push origin HEAD:${targetBranch}
+                            """
                         }
                     } else {
                         echo '⏸️ No changes to commit'
@@ -259,7 +277,7 @@ pipeline {
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
                     sh """
-                        echo "\$DOCKER_PASS" | helm registry login ${IMAGE_REGISTRY} -u "\$DOCKER_USER" --password-stdin
+                        echo "\\$DOCKER_PASS" | helm registry login ${IMAGE_REGISTRY} -u "\\$DOCKER_USER" --password-stdin
                         helm push ${env.PACKAGE_NAME} ${OCI_REPO}
                         helm registry logout ${IMAGE_REGISTRY}
                     """
