@@ -133,15 +133,15 @@ pipeline {
                                 def rawUrl = "https://raw.githubusercontent.com/${r.repo}/${b}/${r.path}"
                                 def tmpFile = "/tmp/${r.key}_Chart.yaml"
 
-                                // returnStatus=true prevents sh from aborting on curl 404/22
+                                // returnStatus=true prevents the pipeline from aborting on curl 404/22
                                 def status = sh(
-                                    script: "curl -fsSL --max-time 10 -H 'Authorization: token \\$GIT_TOKEN' ${rawUrl} -o ${tmpFile}",
+                                    script: 'curl -fsSL --max-time 10 -H "Authorization: token $GIT_TOKEN" "' + rawUrl + '" -o "' + tmpFile + '"',
                                     returnStatus: true
                                 )
 
                                 if (status == 0) {
                                     latest = sh(
-                                        script: "grep '^version:' ${tmpFile} | awk '{print \\$2}'",
+                                        script: 'grep "^version:" "' + tmpFile + '" | awk \'{print $2}\'',
                                         returnStdout: true
                                     ).trim()
                                     echo "📦 ${r.key} from ${b}: ${latest}"
@@ -151,7 +151,7 @@ pipeline {
                                 }
                             }
 
-                            sh "rm -f /tmp/${r.key}_Chart.yaml || true"
+                            sh 'rm -f /tmp/' + r.key + '_Chart.yaml || true'
 
                             if (!latest) {
                                 error "❌ Could not fetch ${r.key} version from any branch: ${r.branches.join(', ')}"
@@ -253,10 +253,10 @@ pipeline {
         stage('Helm Package') {
             steps {
                 echo '📦 Packaging umbrella chart...'
-                sh """
-                    mkdir -p ${DIST_DIR}
-                    helm package . -d ${DIST_DIR}
-                """
+                sh '''
+                    mkdir -p "$DIST_DIR"
+                    helm package . -d "$DIST_DIR"
+                '''
             }
         }
 
@@ -266,7 +266,7 @@ pipeline {
 
                 script {
                     env.PACKAGE_NAME = sh(
-                        script: "ls ${DIST_DIR}/*.tgz | head -1",
+                        script: 'ls "$DIST_DIR"/*.tgz | head -1',
                         returnStdout: true
                     ).trim()
                 }
@@ -276,11 +276,11 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    sh """
-                        echo "\\$DOCKER_PASS" | helm registry login ${IMAGE_REGISTRY} -u "\\$DOCKER_USER" --password-stdin
-                        helm push ${env.PACKAGE_NAME} ${OCI_REPO}
-                        helm registry logout ${IMAGE_REGISTRY}
-                    """
+                    sh '''
+                        echo "$DOCKER_PASS" | helm registry login "$IMAGE_REGISTRY" -u "$DOCKER_USER" --password-stdin
+                        helm push "$PACKAGE_NAME" "$OCI_REPO"
+                        helm registry logout "$IMAGE_REGISTRY"
+                    '''
                 }
             }
         }
