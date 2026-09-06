@@ -95,49 +95,53 @@ pipeline {
                 script {
                     echo '🔍 Resolving sub-chart versions...'
 
-                    // Read current versions from Chart.yaml
-                    def currentCore = sh(
-                        script: 'grep -A1 "name: core-chart" Chart.yaml | grep "version:" | awk \'{print $2}\'',
-                        returnStdout: true
-                    ).trim()
-                    def currentWebui = sh(
-                        script: 'grep -A1 "name: pam-webui" Chart.yaml | grep "version:" | awk \'{print $2}\'',
-                        returnStdout: true
-                    ).trim()
-                    def currentKeycloak = sh(
-                        script: 'grep -A1 "name: keycloak" Chart.yaml | grep "version:" | awk \'{print $2}\'',
-                        returnStdout: true
-                    ).trim()
+                    // Read current versions from umbrella Chart.yaml
+                    def currentCore = sh(script: 'grep -A1 "name: core-chart" Chart.yaml | grep "version:" | awk \'{print $2}\'', returnStdout: true).trim()
+                    def currentWebui = sh(script: 'grep -A1 "name: pam-webui" Chart.yaml | grep "version:" | awk \'{print $2}\'', returnStdout: true).trim()
+                    def currentKeycloak = sh(script: 'grep -A1 "name: keycloak" Chart.yaml | grep "version:" | awk \'{print $2}\'', returnStdout: true).trim()
 
                     echo "Current in Chart.yaml — Core: ${currentCore}, WebUI: ${currentWebui}, Keycloak: ${currentKeycloak}"
 
                     def branch = env.BRANCH_NAME ?: 'main'
                     def fallbackBranches = [branch, 'main', 'develop'].unique()
 
+                    // FIX 1: Split org/repo from the file path to build the URL correctly
                     def repos = [
-                        [key: 'CORE',     path: 'Infosoft-PAM/core/core_chart/Chart.yaml'],
-                        [key: 'WEBUI',    path: 'Infosoft-PAM/webui/helm/pam-webui/Chart.yaml'],
-                        [key: 'KEYCLOAK', path: 'Infosoft-PAM/keycloak/Chart.yaml']
+                        [key: 'CORE',     repo: 'Infosoft-PAM/core',     path: 'core_chart/Chart.yaml'],
+                        [key: 'WEBUI',    repo: 'Infosoft-PAM/webui',    path: 'helm/pam-webui/Chart.yaml'],
+                        [key: 'KEYCLOAK', repo: 'Infosoft-PAM/keycloak', path: 'Chart.yaml']
                     ]
 
-                    repos.each { r ->
-                        def latest = ''
-                        for (b in fallbackBranches) {
-                            try {
-                                latest = sh(
-                                    script: "curl -fsSL https://raw.githubusercontent.com/${r.path.replaceFirst('/', "/${b}/")} | grep '^version:' | awk '{print \$2}'",
-                                    returnStdout: true
-                                ).trim()
-                                echo "📦 ${r.key} from ${b}: ${latest}"
-                                break
-                            } catch (Exception e) {
-                                echo "⚠️ ${r.key} not found on ${b}, trying next..."
+                    // FIX 2: Wrap the fetch loop in withCredentials to use your GitHub PAT
+                    withCredentials([usernamePassword(
+                        credentialsId: 'Github-AMIT-PAT',
+                        usernameVariable: 'GIT_USER',
+                        passwordVariable: 'GIT_TOKEN'
+                    )]) {
+                        repos.each { r ->
+                            def latest = ''
+                            for (b in fallbackBranches) {
+                                try {
+                                    // Properly format: raw.githubusercontent.com/<org>/<repo>/<branch>/<path>
+                                    def rawUrl = "https://raw.githubusercontent.com/${r.repo}/${b}/${r.path}"
+
+                                    // Add the Authorization header to curl for private repo access
+                                    latest = sh(
+                                        script: "curl -fsSL --max-time 10 -H 'Authorization: token ${GIT_TOKEN}' ${rawUrl} | grep '^version:' | awk '{print \$2}'",
+                                        returnStdout: true
+                                    ).trim()
+
+                                    echo "📦 ${r.key} from ${b}: ${latest}"
+                                    break
+                                } catch (Exception e) {
+                                    echo "⚠️ ${r.key} not found on ${b}, trying next..."
+                                }
                             }
+                            if (!latest) {
+                                error "❌ Could not fetch ${r.key} version from any branch: ${fallbackBranches.join(', ')}"
+                            }
+                            env."LATEST_${r.key}" = latest
                         }
-                        if (!latest) {
-                            error "❌ Could not fetch ${r.key} version from any branch: ${fallbackBranches.join(', ')}"
-                        }
-                        env."LATEST_${r.key}" = latest
                     }
 
                     env.CORE_VERSION     = params.CORE_VERSION?.trim()     ? params.CORE_VERSION.trim()     : env.LATEST_CORE
