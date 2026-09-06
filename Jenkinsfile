@@ -193,7 +193,7 @@ pipeline {
                             ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null || true
                         """
 
-                        sshagent(credentials: ['github-ssh-core']) {
+                        sshagent(credentials: ['github-ssh-chart']) {
                             sh """
                                 git remote set-url origin git@github.com:Infosoft-PAM/chart.git
                                 git add Chart.yaml
