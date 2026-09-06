@@ -75,18 +75,16 @@ pipeline {
             steps {
                 script {
                     // ── Umbrella version ──
-                    def umbrellaVersion = sh(
+                                        def umbrellaVersion = sh(
                         script: 'grep "^version:" Chart.yaml | awk \'{print $2}\'',
                         returnStdout: true
                     ).trim()
 
                     echo "Current Umbrella version (raw): ${umbrellaVersion}"
 
-                    // Strip commit suffix: "1.0.1.a7a5160" → "1.0.1"
-                    def cleanVersion = umbrellaVersion.replaceAll(/\.[a-z0-9]*$/, '')
-                    echo "Clean version for parsing: ${cleanVersion}"
-
-                    def parts = cleanVersion.tokenize('.')
+                    // umbrellaVersion is either "1.0.0" or "1.0.0.b2ebf64"
+                    // parts[0..2] are always major.minor.patch
+                    def parts = umbrellaVersion.tokenize('.')
                     def major = parts[0]
                     def minor = parts[1]
                     def patch = parts[2]
@@ -197,9 +195,9 @@ pipeline {
 
                         sshagent(credentials: ['github-ssh-core']) {
                             sh """
-                                git remote set-url origin git@github.com:Infosoft-PAM/charts.git
+                                git remote set-url origin git@github.com:Infosoft-PAM/chart.git
                                 git add Chart.yaml
-                                git commit -m "Updated version ${env.FULL_VERSION} [ci skip]"
+                                git commit -m "Updated version ${env.FULL_VERSION} [Jenkins]"
                                 git push origin HEAD:${env.BRANCH_NAME}
                             """
                         }
