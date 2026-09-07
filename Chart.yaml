@@ -3,7 +3,7 @@ name: pam-charts
 description: Umbrella chart for Infosoft-PAM
 type: application
 version: 1.0.0-h.1.6489bc3
-appVersion: "1.0.0.1.6489bc3"
+appVersion: "1.0.0"
 
 dependencies:
   - name: core-chart
