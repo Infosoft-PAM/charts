@@ -57,8 +57,8 @@ fi
 # Configure kubeconfig for k3s
 log "🔧 Configuring kubeconfig..."
 mkdir -p ~/.kube
-sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
-sudo chown "$(id -u):$(id -g)" ~/.kube/config
+cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+chown "$(id -u):$(id -g)" ~/.kube/config
 chmod 600 ~/.kube/config
 export KUBECONFIG=~/.kube/config
 
@@ -67,8 +67,8 @@ if kubectl cluster-info &> /dev/null; then
   KUBECTL_CMD="kubectl"
   log "✅ kubectl is connected to k3s."
 else
-  KUBECTL_CMD="sudo k3s kubectl"
-  log "⚠️ kubectl not working, falling back to 'sudo k3s kubectl'."
+  KUBECTL_CMD="k3s kubectl"
+  log "⚠️ kubectl not working, falling back to 's3s kubectl'."
 fi
 
 # Export KUBECONFIG for Helm so it can find the cluster
