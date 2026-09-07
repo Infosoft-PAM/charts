@@ -175,7 +175,6 @@ pipeline {
 
                     sh """
                         sed -i 's/^version:.*/version: ${env.CHART_VERSION}/' Chart.yaml
-                        sed -i 's/^appVersion:.*/appVersion: "${env.FULL_VERSION}"/' Chart.yaml
                         sed -i '/name: core-chart/,/repository:/s/version:.*/version: ${env.CORE_VERSION}/' Chart.yaml
                         sed -i '/name: pam-webui/,/repository:/s/version:.*/version: ${env.WEBUI_VERSION}/' Chart.yaml
                         sed -i '/name: keycloak/,/repository:/s/version:.*/version: ${env.KEYCLOAK_VERSION}/' Chart.yaml
