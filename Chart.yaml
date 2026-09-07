@@ -2,7 +2,7 @@ apiVersion: v2
 name: pam-charts
 description: Umbrella chart for Infosoft-PAM
 type: application
-version: 1.0.0-h.2.cd8bc3f
+version: 1.0.0-h.3.e510fef
 appVersion: "1.0.0"
 
 dependencies:
