@@ -4,7 +4,6 @@
 # quick_setup.sh - OCI-Native PAM Infrastructure Script (k3s)
 # ==============================================================================
 
-# Exit immediately if a command exits with a non-zero status
 set -e
 
 # Parse arguments
@@ -40,6 +39,19 @@ log() {
   echo -e "\n\033[1;34m$1\033[0m"
 }
 
+# ==============================================================================
+# Helper to fetch the latest chart version from Docker Hub (no jq needed)
+# ==============================================================================
+get_latest_dockerhub_tag() {
+  local repo="$1"
+  curl -s "https://hub.docker.com/v2/repositories/${repo}/tags?page_size=100" 2>/dev/null | \
+    grep -o '"name":"[^"]*"' | \
+    sed 's/"name":"//g; s/"//g' | \
+    grep -v "^latest$" | \
+    sort -V | \
+    tail -1
+}
+
 log "🚀 Starting PAM Infrastructure..."
 
 # 1. Tooling Installation (Binaries only)
@@ -68,7 +80,7 @@ if kubectl cluster-info &> /dev/null; then
   log "✅ kubectl is connected to k3s."
 else
   KUBECTL_CMD="k3s kubectl"
-  log "⚠️ kubectl not working, falling back to 's3s kubectl'."
+  log "⚠️ kubectl not working, falling back to 'k3s kubectl'."
 fi
 
 # Export KUBECONFIG for Helm so it can find the cluster
@@ -120,6 +132,27 @@ MY_REPO="docker.io/$DOCKER_USERNAME"
 log "🔐 Authenticating with Docker Hub OCI Registry..."
 echo "$DOCKER_PASSWORD" | helm registry login registry-1.docker.io -u "$DOCKER_USERNAME" --password-stdin
 
+# ==============================================================================
+# Fetch latest version dynamically ONLY for pam-charts
+# cert-manager and gateway-helm keep their original hardcoded versions
+# ==============================================================================
+log "🔍 Fetching latest pam-charts version from Docker Hub..."
+
+PAM_VERSION=$(get_latest_dockerhub_tag "${DOCKER_USERNAME}/pam-charts")
+if [ -z "$PAM_VERSION" ]; then
+  PAM_VERSION=""
+  log "⚠️ Could not fetch pam-charts version, will use latest"
+else
+  log "📦 Latest pam-charts version: $PAM_VERSION"
+fi
+
+# cert-manager and gateway-helm use original hardcoded versions
+CERT_MANAGER_VERSION="v1.14.0"
+GATEWAY_VERSION="v1.0.0"
+
+log "📦 cert-manager version: $CERT_MANAGER_VERSION (pinned)"
+log "📦 gateway-helm version: $GATEWAY_VERSION (pinned)"
+
 # 4. Deployment (OCI-Native)
 
 # Install cert-manager CRDs via kubectl — avoids Helm ownership conflicts on re-runs
@@ -128,9 +161,9 @@ $KUBECTL_CMD apply -f https://github.com/cert-manager/cert-manager/releases/down
 log "✅ cert-manager CRDs applied."
 
 # Install cert-manager — skip CRDs since we applied them above
-log "📦 Installing cert-manager..."
-helm upgrade --install cert-manager oci://$MY_REPO/cert-manager \
-  --version v1.14.0 \
+log "📦 Installing cert-manager version $CERT_MANAGER_VERSION..."
+helm upgrade --install cert-manager "oci://$MY_REPO/cert-manager" \
+  --version "$CERT_MANAGER_VERSION" \
   --set crds.enabled=true \
   --set image.repository="$MY_REPO/cert-manager-controller" \
   --set webhook.image.repository="$MY_REPO/cert-manager-webhook" \
@@ -144,17 +177,15 @@ $KUBECTL_CMD wait --timeout=5m -n cert-manager \
 log "✅ cert-manager is ready."
 
 # Install Kubernetes Gateway API CRDs required by Envoy Gateway
-# FIX: Use experimental-install.yaml because Envoy Gateway v1.0.0 needs GRPCRoute (v1alpha2)
 log "📦 Applying Kubernetes Gateway API CRDs..."
 $KUBECTL_CMD apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.0.0/experimental-install.yaml
 log "✅ Gateway API CRDs applied."
 
 # Install Envoy Gateway controller
-# FIX: Explicitly pull and apply CRDs before Helm install, because Helm skips CRDs on upgrade
-log "📦 Pulling Envoy Gateway chart to extract CRDs..."
+log "📦 Pulling Envoy Gateway chart to extract CRDs... (version $GATEWAY_VERSION)"
 TMP_DIR=$(mktemp -d)
 cd "$TMP_DIR"
-helm pull oci://$MY_REPO/gateway-helm --version v1.0.0
+helm pull "oci://$MY_REPO/gateway-helm" --version "$GATEWAY_VERSION"
 tar -xzf gateway-helm-*.tgz
 log "📦 Applying Envoy Gateway CRDs..."
 $KUBECTL_CMD apply -f gateway-helm/crds/
@@ -162,9 +193,9 @@ cd - > /dev/null
 rm -rf "$TMP_DIR"
 log "✅ Envoy Gateway CRDs applied."
 
-log "📦 Installing Envoy Gateway controller..."
-helm upgrade --install envoy-gateway oci://$MY_REPO/gateway-helm \
-  --version v1.0.0 \
+log "📦 Installing Envoy Gateway controller version $GATEWAY_VERSION..."
+helm upgrade --install envoy-gateway "oci://$MY_REPO/gateway-helm" \
+  --version "$GATEWAY_VERSION" \
   --namespace envoy-gateway-system --create-namespace
 
 $KUBECTL_CMD wait --timeout=5m -n envoy-gateway-system \
@@ -172,10 +203,19 @@ $KUBECTL_CMD wait --timeout=5m -n envoy-gateway-system \
 log "✅ Envoy Gateway controller is ready."
 
 log "📦 Installing PAM Infrastructure..."
-helm upgrade --install pam-infra oci://$MY_REPO/pam-charts \
-  --set global.domain="$PAM_HOSTNAME" \
-  --set core-chart-alias.hostname="$PAM_HOSTNAME" \
-  --set keycloak.enabled=true \
-  --namespace pam --create-namespace
+if [ -n "$PAM_VERSION" ]; then
+  helm upgrade --install pam-infra "oci://$MY_REPO/pam-charts" \
+    --version "$PAM_VERSION" \
+    --set global.domain="$PAM_HOSTNAME" \
+    --set core-chart-alias.hostname="$PAM_HOSTNAME" \
+    --set keycloak.enabled=true \
+    --namespace pam --create-namespace
+else
+  helm upgrade --install pam-infra "oci://$MY_REPO/pam-charts" \
+    --set global.domain="$PAM_HOSTNAME" \
+    --set core-chart-alias.hostname="$PAM_HOSTNAME" \
+    --set keycloak.enabled=true \
+    --namespace pam --create-namespace
+fi
 
 log "✨ Setup completed! Your PAM infrastructure is being deployed. 🎉"
