@@ -2,12 +2,12 @@ apiVersion: v2
 name: pam-charts
 description: Umbrella chart for Infosoft-PAM
 type: application
-version: 1.0.0-h.3.e510fef
+version: 1.0.0-h.4.70099c5
 appVersion: "1.0.0"
 
 dependencies:
   - name: core-chart
-    version: 1.0.0-h.1.41cc5fd
+    version: 1.0.0-h.3.b2b6514
     repository: oci://registry-1.docker.io/amitbbd
   - name: pam-webui
     version: 1.0.0-h.2.f2240ac
